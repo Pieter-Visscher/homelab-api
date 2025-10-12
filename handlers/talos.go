@@ -2,11 +2,10 @@ package handlers
 
 import (
     "fmt"
-    "net/http"
+		"net/http"
     "strings"
+		"homelab/database"
 )
-
-var clusters = []string{"alpha", "beta", "gamma"}
 
 func TalosHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain")
@@ -18,35 +17,31 @@ func TalosHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid path, expected /talos/{cluster}/deploy", http.StatusBadRequest)
 		return
 	}
-
+	
 	clusterName := parts[0]
 	action := parts[1]
 
-	if action == "provision" {
-		clusters = append(clusters, clusterName)
-		fmt.Fprintf(w, "Cluster '%s' provisioned!\n", clusterName)
+	if exists, err := database.ClusterExists(clusterName); err != nil {
+		http.Error(w, fmt.Sprintf("Database error: %v", err), http.StatusInternalServerError)
 		return
-	}
-
-	if !clusterExists(clusterName) {
+	} else if !exists && action != "provision" {
 		http.Error(w, fmt.Sprintf("Cluster '%s' does not exist", clusterName), http.StatusNotFound)
 		return
 	}
 
 	switch action {
+
+	case "provision":
+		err := database.CreateCluster(clusterName)
+		if err != nil {
+			http.Error(w, fmt.Sprintf("Failed to provision cluster: %v", err), http.StatusInternalServerError)
+			return
+		}
+
 	case "status":
 		fmt.Fprintf(w, "Cluster '%s' is up and running!\n", clusterName)
 
 	default:
 		http.Error(w, fmt.Sprintf("unknow action '%s'", action), http.StatusBadRequest)
 	}
-}
-
-func clusterExists(name string) bool {
-	for _, c := range clusters {
-		if c == name {
-			return true
-		}
-	}
-	return false
 }
