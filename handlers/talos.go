@@ -41,9 +41,8 @@ func TalosHandler(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, fmt.Sprintf("failed to generate Talos secrets: '%w'", err), http.StatusBadRequest)
 			return
 		}
-		secretStr := string(secretBytes)
 
-		err = database.CreateCluster(clusterName, string(secretStr))
+		err = database.CreateCluster(clusterName, string(secretBytes))
 		if err != nil {
 			http.Error(w, fmt.Sprintf("Failed to provision cluster: %v", err), http.StatusInternalServerError)
 			return
