@@ -10,6 +10,7 @@ import (
 )
 
 var DB *sql.DB
+var EncKey = os.Getenv("ENCKEY")
 
 // InitDB connects to MySQL and creates tables if needed
 func InitDB() {
@@ -38,7 +39,8 @@ func InitDB() {
 	createClusterTable := `
 	CREATE TABLE IF NOT EXISTS clusters (
 		id INT AUTO_INCREMENT PRIMARY KEY,
-		name VARCHAR(255) NOT NULL UNIQUE
+		name VARCHAR(255) NOT NULL UNIQUE,
+		secrets BLOB NOT NULL UNIQUE
 	);`
 	_, err = DB.Exec(createClusterTable)
 	if err != nil {
@@ -58,8 +60,7 @@ func ClusterExists(name string) (bool, error) {
 }
 
 // AddCluster inserts a new cluster
-func CreateCluster(name string) error {
-	_, err := DB.Exec("INSERT INTO clusters (name) VALUES (?)", name)
+func CreateCluster(name string, secrets string) error {
+	_, err := DB.Exec("INSERT INTO clusters (name, secrets) VALUES (?, AES_ENCRYPT(?, ? ))", name, secrets, EncKey)
 	return err
 }
-

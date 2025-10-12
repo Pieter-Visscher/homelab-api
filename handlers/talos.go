@@ -5,6 +5,7 @@ import (
 		"net/http"
     "strings"
 		"homelab/database"
+		"os/exec"
 )
 
 func TalosHandler(w http.ResponseWriter, r *http.Request) {
@@ -32,7 +33,17 @@ func TalosHandler(w http.ResponseWriter, r *http.Request) {
 	switch action {
 
 	case "provision":
-		err := database.CreateCluster(clusterName)
+		// to be improved with go native tmp files to write to instead of the file system
+		cmd := exec.Command("bash", "-c", "talosctl gen secrets -o /tmp/secrets.yaml && cat /tmp/secrets.yaml  && rm -f /tmp/secrets.yaml")
+
+		secretBytes, err := cmd.Output()
+		if err != nil {
+			http.Error(w, fmt.Sprintf("failed to generate Talos secrets: '%w'", err), http.StatusBadRequest)
+			return
+		}
+		secretStr := string(secretBytes)
+
+		err = database.CreateCluster(clusterName, string(secretStr))
 		if err != nil {
 			http.Error(w, fmt.Sprintf("Failed to provision cluster: %v", err), http.StatusInternalServerError)
 			return
